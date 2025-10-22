@@ -5,9 +5,9 @@
   "main": "index.ts",
   "scripts": {
     "start": "expo start --host tunnel",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
-    "web": "expo start --web"
+    "android": "eas build --local -p android --profile development",
+    "ios": "eas build --local -p ios --profile development",
+    "build": "eas build -p android"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",

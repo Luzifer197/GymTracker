@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "GymTracker",
-    "slug": "GymTracker",
+    "name": "Gym Tracker",
+    "slug": "GymTrack",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -22,7 +22,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.luzifer198.GymTracker"
+      "package": "com.luzifer.GymTracker"
     },
     "web": {
       "favicon": "./assets/favicon.png"
