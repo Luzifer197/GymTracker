@@ -65,6 +65,16 @@ export default function EditPlan({ plan, onClose }: Props) {
         value TEXT
       );
     `);
+
+    db.execSync(`
+        CREATE TABLE IF NOT EXISTS workout_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        workout_id INTEGER,
+        plan_id INTEGER,
+        value TEXT,
+        date TEXT
+        );
+    `);
     loadWorkouts();
   }, []);
 
@@ -179,6 +189,30 @@ export default function EditPlan({ plan, onClose }: Props) {
 
   // Änderungen in DB speichern
   function saveAllChanges() {
+    tempWorkouts.forEach(w => {
+        const exists = workouts.find(orig => orig.id === w.id);
+        if (exists) {
+            // Alte Werte in History speichern
+            db.runSync(
+            'INSERT INTO workout_history (workout_id, plan_id, value, date) VALUES (?, ?, ?, ?)',
+            [exists.id, exists.plan_id, exists.value, new Date().toISOString()]
+            );
+
+            // Workout aktualisieren
+            db.runSync('UPDATE workouts SET name = ?, value = ? WHERE id = ?', [
+            w.name,
+            w.value,
+            w.id,
+            ]);
+        } else {
+            db.runSync('INSERT INTO workouts (plan_id, name, value) VALUES (?, ?, ?)', [
+            w.plan_id,
+            w.name,
+            w.value,
+            ]);
+        }
+        });
+
     // Update / Insert
     tempWorkouts.forEach(w => {
       const exists = workouts.find(orig => orig.id === w.id);
