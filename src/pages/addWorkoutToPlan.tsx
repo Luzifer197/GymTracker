@@ -7,6 +7,7 @@ import {
   ScrollView,
   StyleSheet,
   Modal,
+  BackHandler,
 } from 'react-native';
 import * as SQLite from 'expo-sqlite';
 import CustomAlert from '../component/alert';
@@ -34,7 +35,6 @@ export default function AddWorkoutToPlan({ onClose }: { onClose: () => void }) {
   const [editedWorkoutName, setEditedWorkoutName] = useState('');
   const [editedWorkoutValue, setEditedWorkoutValue] = useState('');
 
-  // Neuer Alert State
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertMessage, setAlertMessage] = useState('');
 
@@ -44,6 +44,7 @@ export default function AddWorkoutToPlan({ onClose }: { onClose: () => void }) {
     setTimeout(() => setAlertVisible(false), 3000);
   };
 
+  // SQLite Tabellen erstellen
   useEffect(() => {
     db.execSync(`
       CREATE TABLE IF NOT EXISTS plans (
@@ -51,7 +52,6 @@ export default function AddWorkoutToPlan({ onClose }: { onClose: () => void }) {
         name TEXT
       );
     `);
-
     db.execSync(`
       CREATE TABLE IF NOT EXISTS workouts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -61,6 +61,20 @@ export default function AddWorkoutToPlan({ onClose }: { onClose: () => void }) {
       );
     `);
   }, []);
+
+  // Hardware-Zurücktaste für Android
+  useEffect(() => {
+    const backHandler = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        onClose(); // Callback aufrufen
+        return true; // Event abfangen, sonst schließt die App
+      }
+    );
+
+    return () => backHandler.remove();
+  }, [modalVisible, editModalVisible]);
+
 
   function addWorkout() {
     if (!workoutName.trim()) {
@@ -73,19 +87,10 @@ export default function AddWorkoutToPlan({ onClose }: { onClose: () => void }) {
       return;
     }
 
-    const existingPlan = db.getFirstSync<{ id: number }>(
-      'SELECT id FROM plans WHERE name = ?',
-      [planName.trim()]
-    );
-
-    let planId = existingPlan?.id;
+    let planId = db.getFirstSync<{ id: number }>('SELECT id FROM plans WHERE name = ?', [planName.trim()])?.id;
     if (!planId) {
       db.runSync('INSERT INTO plans (name) VALUES (?)', [planName.trim()]);
-      const newPlan = db.getFirstSync<{ id: number }>(
-        'SELECT id FROM plans WHERE name = ?',
-        [planName.trim()]
-      );
-      planId = newPlan!.id;
+      planId = db.getFirstSync<{ id: number }>('SELECT id FROM plans WHERE name = ?', [planName.trim()])!.id;
     }
 
     const finalValue =
@@ -104,6 +109,15 @@ export default function AddWorkoutToPlan({ onClose }: { onClose: () => void }) {
     loadWorkouts(planId);
     setModalVisible(false);
   }
+
+  const cancelAddWorkout = () => {
+    setWorkoutName('');
+    setWorkoutValue('');
+    setInputType('kg');      // optional zurücksetzen
+    setTimeUnit('sec');      // optional zurücksetzen
+    setModalVisible(false);
+  };
+
 
   function loadWorkouts(planId: number) {
     const result = db.getAllSync<Workout>('SELECT * FROM workouts WHERE plan_id = ?', [planId]);
@@ -156,13 +170,9 @@ export default function AddWorkoutToPlan({ onClose }: { onClose: () => void }) {
       return;
     }
 
-    const plan = db.getFirstSync<{ id: number }>(
-      'SELECT id FROM plans WHERE name = ?',
-      [planName.trim()]
-    );
-  
+    const plan = db.getFirstSync<{ id: number }>('SELECT id FROM plans WHERE name = ?', [planName.trim()]);
     if (plan) loadWorkouts(plan.id);
-  
+
     if (workouts.length === 0) {
       showAlert('Ihr Trainingsplan enthält keine Workouts.');
       return;
@@ -181,9 +191,7 @@ export default function AddWorkoutToPlan({ onClose }: { onClose: () => void }) {
           placeholder="Planname"
           placeholderTextColor="#777"
           value={planName}
-          onChangeText={(text) => {
-            setPlanName(text);
-          }}
+          onChangeText={setPlanName}
         />
 
         <ScrollView style={styles.scroll}>
@@ -269,13 +277,18 @@ export default function AddWorkoutToPlan({ onClose }: { onClose: () => void }) {
               keyboardType="numeric"
             />
 
-            <TouchableOpacity style={styles.addWorkoutBtn} onPress={addWorkout}>
-              <Text style={styles.addWorkoutText}>Workout speichern</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', marginTop: 10 }}>
+              <TouchableOpacity style={styles.addWorkoutBtn} onPress={addWorkout}>
+                <Text style={styles.addWorkoutText}>Workout speichern</Text>
+              </TouchableOpacity>
 
-            <TouchableOpacity onPress={() => setModalVisible(false)}>
-              <Text style={styles.cancelText}>Abbrechen</Text>
-            </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.addWorkoutBtn, { backgroundColor: '#555', marginLeft: 10 }]}
+                onPress={cancelAddWorkout}
+              >
+                <Text style={styles.addWorkoutText}>Abbrechen</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
@@ -299,28 +312,34 @@ export default function AddWorkoutToPlan({ onClose }: { onClose: () => void }) {
               placeholder="Wert"
               placeholderTextColor="#777"
             />
-            <TouchableOpacity style={styles.addWorkoutBtn} onPress={saveWorkoutEdit}>
-              <Text style={styles.addWorkoutText}>Änderung speichern</Text>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => setEditModalVisible(false)}>
-              <Text style={styles.cancelText}>Abbrechen</Text>
-            </TouchableOpacity>
+
+            <View style={{ flexDirection: 'row', marginTop: 10 }}>
+              <TouchableOpacity style={styles.addWorkoutBtn} onPress={saveWorkoutEdit}>
+                <Text style={styles.addWorkoutText}>Änderung speichern</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.addWorkoutBtn, { backgroundColor: '#555', marginLeft: 10 }]}
+                onPress={() => setEditModalVisible(false)}
+              >
+                <Text style={styles.addWorkoutText}>Abbrechen</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>
 
       {/* Custom Alert */}
-      <CustomAlert
-        visible={alertVisible}
-        message={alertMessage}
-      />
+      <CustomAlert visible={alertVisible} message={alertMessage} />
     </View>
   );
 }
 
-
 const styles = StyleSheet.create({
-  wrapper: { flex: 1, backgroundColor: '#121212' },
+  wrapper: { 
+    flex: 1, 
+    backgroundColor: '#121212' 
+  },
   container: {
     flex: 1,
     justifyContent: 'flex-start',
@@ -331,7 +350,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 22,
     fontWeight: '600',
-    marginTop: '30%', // ~10–20% Abstand von oben
+    marginTop: '30%',
     marginBottom: 15,
   },
   input: {
@@ -351,7 +370,6 @@ const styles = StyleSheet.create({
     marginBottom: 15,
     width: '100%',
   },
-
   workoutCard: {
     backgroundColor: '#1f1f1f',
     padding: 12,
@@ -361,21 +379,32 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  workoutText: { color: '#fff', fontSize: 15 },
-  workoutActions: { flexDirection: 'row', gap: 10 },
-  editText: { fontSize: 18 },
-  deleteText: { fontSize: 18 },
-  closeButton: {
-    position: 'absolute',
-    bottom: '25%',   // Abstand 30% vom unteren Rand
-    alignSelf: 'center', // zentriert horizontal
+  workoutText: { 
+    color: '#fff', 
+    fontSize: 15 
+  },
+  workoutActions: { 
+    flexDirection: 'row', 
+    gap: 10 
+  },
+  editText: { 
+    fontSize: 18 
+  },
+  deleteText: { 
+    fontSize: 18 
+  },
+closeButton: {
+    alignSelf: 'center',
     backgroundColor: '#444',
     paddingVertical: 10,
     paddingHorizontal: 25,
     borderRadius: 10,
+    marginBottom: 15, // Abstand vom unteren Rand
+},
+  closeText: { 
+    color: '#fff', 
+    fontSize: 16 
   },
-
-  closeText: { color: '#fff', fontSize: 16 },
   addButton: {
     backgroundColor: '#333',
     borderRadius: 999,
@@ -392,7 +421,11 @@ const styles = StyleSheet.create({
     shadowRadius: 4,
     elevation: 6,
   },
-  addButtonText: { color: '#fff', fontSize: 32, lineHeight: 32 },
+  addButtonText: { 
+    color: '#fff', 
+    fontSize: 32, 
+    lineHeight: 32 
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.6)',
@@ -406,8 +439,16 @@ const styles = StyleSheet.create({
     width: '85%',
     alignItems: 'center',
   },
-  modalTitle: { color: '#fff', fontSize: 18, marginBottom: 15 },
-  selectorRow: { flexDirection: 'row', justifyContent: 'center', marginBottom: 10 },
+  modalTitle: { 
+    color: '#fff', 
+    fontSize: 18, 
+    marginBottom: 15 
+  },
+  selectorRow: { 
+    flexDirection: 'row', 
+    justifyContent: 'center', 
+    marginBottom: 10 
+  },
   selectorButton: {
     backgroundColor: '#2a2a2a',
     borderRadius: 10,
@@ -415,8 +456,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 15,
     marginHorizontal: 5,
   },
-  activeSelector: { backgroundColor: '#444' },
-  selectorText: { color: '#fff' },
+  activeSelector: { 
+    backgroundColor: '#444' 
+  },
+  selectorText: { 
+    color: '#fff' 
+  },
   addWorkoutBtn: {
     backgroundColor: '#333',
     borderRadius: 12,
@@ -424,6 +469,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginTop: 10,
   },
-  addWorkoutText: { color: '#fff', fontSize: 16 },
-  cancelText: { color: '#999', marginTop: 10 },
+  addWorkoutText: { 
+    color: '#fff', 
+    fontSize: 16 
+  },
+  cancelText: { 
+    color: '#999', 
+    marginTop: 10 
+  },
 });

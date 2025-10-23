@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, TouchableOpacity, Text, ScrollView, StyleSheet } from 'react-native';
 import * as SQLite from 'expo-sqlite';
 import AddWorkoutToPlan from './src/pages/addWorkoutToPlan';
+import EditPlan from './src/pages/editPlan';
 import CustomAlert from './src/component/alert';
 
 const db = SQLite.openDatabaseSync('gymtracker.db');
@@ -14,6 +15,7 @@ interface Plan {
 export default function App() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [showAddPage, setShowAddPage] = useState(false);
+  const [editPlan, setEditPlan] = useState<Plan | null>(null);
   const [alertVisible, setAlertVisible] = useState(false);
   const [alertMessage, setAlertMessage] = useState('');
 
@@ -30,13 +32,13 @@ export default function App() {
 
   function loadPlans() {
     const result = db.getAllSync<Plan>('SELECT * FROM plans');
-    console.log('Plans loaded:', result); // Debug
     setPlans(result);
   }
 
   function deletePlan(id: number) {
     db.runSync('DELETE FROM plans WHERE id = ?', [id]);
     loadPlans();
+    showAlert('Plan gelöscht');
   }
 
   const showAlert = (message: string) => {
@@ -45,13 +47,26 @@ export default function App() {
     setTimeout(() => setAlertVisible(false), 3000);
   };
 
-  // Wenn AddWorkout geöffnet ist, zeige diese Seite stattdessen
+  // AddWorkout-Seite anzeigen
   if (showAddPage) {
     return (
       <AddWorkoutToPlan
         onClose={() => {
           setShowAddPage(false);
           loadPlans();
+        }}
+      />
+    );
+  }
+
+  // EditPlan-Seite anzeigen
+  if (editPlan) {
+    return (
+      <EditPlan
+        plan={editPlan}
+        onClose={() => {
+          setEditPlan(null);
+          loadPlans(); // Änderungen laden
         }}
       />
     );
@@ -81,8 +96,8 @@ export default function App() {
                   <TouchableOpacity onPress={() => deletePlan(plan.id)}>
                     <Text style={styles.icon}>🗑️</Text>
                   </TouchableOpacity>
-                  {/* Optional: Edit Funktion später */}
-                  <TouchableOpacity>
+                  {/* Edit Funktion */}
+                  <TouchableOpacity onPress={() => setEditPlan(plan)}>
                     <Text style={styles.icon}>✏️</Text>
                   </TouchableOpacity>
                 </View>
@@ -108,7 +123,7 @@ const styles = StyleSheet.create({
   },
   container: { 
     flex: 1, 
-    justifyContent: 'flex-start', // wichtig für Abstand vom Header
+    justifyContent: 'flex-start', 
     alignItems: 'center', 
     paddingHorizontal: 20 
   },
@@ -116,7 +131,7 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: 22,
     fontWeight: '600',
-    marginTop: '30%', // Abstand ganz oben
+    marginTop: '30%',
     marginBottom: 15,
   },
   addButton: {
