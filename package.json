@@ -7,7 +7,8 @@
     "start": "expo start --host tunnel",
     "android": "eas build --local -p android --profile development",
     "ios": "eas build --local -p ios --profile development",
-    "build": "eas build -p android"
+    "build": "eas build -p android",
+    "preview": "eas build -p android --profile preview"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
